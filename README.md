@@ -1,132 +1,127 @@
-# Titanic Survival Prediction
+# Titanic: Machine Learning from Disaster 🚢
 
-A complete, end-to-end machine learning pipeline that predicts passenger survival on the Titanic using classical ML algorithms. This project demonstrates the full ML workflow: data cleaning, feature engineering, model training, evaluation, and interpretation.
+This repository contains a complete, end-to-end Machine Learning pipeline to solve the classic **Titanic: Machine Learning from Disaster** classification problem. The objective is to build a predictive model that answers the question: *"What sorts of people were more likely to survive?"* using passenger data (ie. name, age, gender, socio-economic class, etc.).
 
-## Overview
+## 📌 Project Overview
+The pipeline is structured into two main sequential phases:
+1. **Phase 1: Load, Clean, and Train:** Performs data ingestion, preprocessing, robust handling of missing values, feature engineering, exploratory visualizations, model training, and rigorous evaluation.
+2. **Phase 2: Predict the Future:** Cleans unseen production/test data dynamically using training distributions, aligns feature schemas, and generates a Kaggle-compliant submission file.
 
-The goal of this project is to predict whether a passenger survived the Titanic disaster based on features like age, sex, passenger class, fare, and family size. It compares two classification algorithms — **Logistic Regression** and **Random Forest** — and evaluates them using multiple metrics beyond just accuracy.
+---
 
-## Dataset
-
-The dataset used is the classic [Titanic dataset from Kaggle](https://www.kaggle.com/c/titanic/data), containing 891 passenger records with the following key columns:
-
-| Column | Description |
-|---|---|
-| `Survived` | Target variable (0 = did not survive, 1 = survived) |
-| `Pclass` | Passenger class (1st, 2nd, 3rd) |
-| `Sex` | Passenger's sex |
-| `Age` | Passenger's age |
-| `SibSp` | Number of siblings/spouses aboard |
-| `Parch` | Number of parents/children aboard |
-| `Fare` | Ticket fare |
-| `Embarked` | Port of embarkation (C, Q, S) |
-
-## Tech Stack
-
-- **Python 3**
-- **pandas** — data loading and manipulation
-- **NumPy** — numerical operations
-- **scikit-learn** — model training and evaluation
-- **matplotlib / seaborn** — data visualization
-
-## Project Structure
+## 🏗️ Pipeline Architecture & Workflow
 
 ```
-titanic-survival-prediction/
-├── titanic_pipeline.py     # Main pipeline script
-├── train.csv                # Dataset (not included — download from Kaggle)
-├── plot_pclass.png          # Generated: survival rate by class
-├── plot_sex.png              # Generated: survival rate by sex
-├── plot_feature_importance.png  # Generated: feature importance chart
-└── README.md
+       [ train.csv ]                       [ test.csv ]
+            │                                    │
+    ┌───────┴───────┐                    ┌───────┴───────┐
+    │  Data Cleaning│                    │  Data Cleaning│
+    │  & Imputation │                    │  (Uses Train  │
+    └───────┬───────┘                    │   Medians)    │
+            │                            └───────┬───────┘
+  ┌─────────┴─────────┐                          │
+  │Feature Engineering│                          │
+  └─────────┬─────────┘                          │
+            ├───> [ Save Artifacts/Plots ]       │
+            │                                    │
+   ┌────────┴────────┐                   ┌───────┴───────┐
+   │Model Training & │                   │ Schema Alignment
+   │   Evaluation    │                   │   & Mapping   │
+   └────────┬────────┘                   └───────┬───────┘
+            │                                    │
+            │ 1. Logistic Regression             │
+            │ 2. Random Forest                   │
+            │                                    │
+            └───────────────┬────────────────────┘
+                            ▼
+                [ Final Predictions (RF) ]
+                            │
+                            ▼
+              [ titanic_submission.csv ]
 ```
 
-## Pipeline Steps
+### 🔹 Phase 1: Ingestion, Cleaning, and Model Exploration
+* **Data Imputation:** 
+  * Replaces missing `Age` values with the training dataset's **median**.
+  * Replaces missing `Embarked` entries with the training dataset's **mode**.
+  * Dynamic medians and modes are cached during training to ensure no data leakage occurs when processing test sets.
+* **Feature Dropping:** Irrelevant or text-heavy columns with sparse identifiers (`Cabin`, `Ticket`, `Name`, `PassengerId`) are safely dropped to minimize noise.
+* **Feature Engineering:**
+  * **`FamilySize`:** Synthesized by combining `SibSp` (siblings/spouses) + `Parch` (parents/children) + `1` (the passenger themselves).
+  * **Categorical Encoding:** `Sex` maps binarily (`male` $ightarrow$ 0, `female` $ightarrow$ 1). `Embarked` is transformed using one-hot encoding via dummy variables, dropping the first category to avoid multicollinearity.
+* **Data Splitting:** Data is partitioned into an `80/20` train-test split using a fixed `random_state=42` to guarantee reproducibility.
+* **Model Exploration:** Trains both a **Logistic Regression** classifier (max iterations expanded to 1,000 for convergence) and a **Random Forest Classifier** (100 estimators).
 
-### 1. Load Data
-Reads `train.csv` into a pandas DataFrame and checks the shape and missing values per column.
+### 🔹 Phase 2: Scoring & Prediction (`test.csv`)
+* **Production Robustness:** Explicitly handles edge cases like missing features in the test set (e.g., `Fare`), filling them dynamically with the training distribution's median values.
+* **Schema Enforcement:** Aligns test columns exactly to match the order and structure expected by the trained models (`X.columns`), preventing structural runtime exceptions.
+* **Output:** Generates `titanic_submission.csv` mapping `PassengerId` to the predicted survival target variable (`Survived`).
 
-### 2. Data Cleaning
-- Missing `Age` values are filled with the **median** age.
-- Missing `Embarked` values are filled with the **mode** (most frequent port).
-- Dropped columns with little/no predictive value or excessive missing data: `Cabin`, `Ticket`, `Name`, `PassengerId`.
+---
 
-### 3. Feature Engineering
-- Created a new `FamilySize` feature (`SibSp + Parch + 1`).
-- Encoded `Sex` as a binary value (male = 0, female = 1).
-- One-hot encoded `Embarked` into separate binary columns.
+## 📊 Visualizations Generated
+The script automatically generates and outputs three descriptive high-resolution analytical plots:
+1. `plot_pclass.png`: Bar plot charting the survival rates stratified across socio-economic classes ($1^{st}, 2^{nd}, 3^{rd}$).
+2. `plot_sex.png`: Bar plot charting survival rate variances between genders.
+3. `plot_feature_importance.png`: A comprehensive horizontal bar chart illustrating the relative weights/importance of features extracted from the Random Forest model.
 
-### 4. Exploratory Visualization
-Generates bar charts showing survival rate by passenger class and by sex, saved as PNG files.
+---
 
-### 5. Train/Test Split
-Splits the cleaned dataset into 80% training data and 20% testing data (`random_state=42` for reproducibility).
+## 📈 Performance Metrics Tracking
+The framework outputs key binary classification performance matrices for both models during runtime:
+* **Accuracy:** The percentage of total correct predictions.
+* **Precision:** The quality of positive predictions (True Positives / Predicted Positives).
+* **Recall:** The sensitivity or capacity to detect all actual survivors.
+* **F1 Score:** The harmonic mean of Precision and Recall.
+* **Confusion Matrix:** Block breakdowns separating True Negatives, False Positives, False Negatives, and True Positives.
 
-### 6. Model Training
-Trains two models on the training set:
-- **Logistic Regression** — a simple, interpretable baseline classifier.
-- **Random Forest** — an ensemble of 100 decision trees for improved accuracy.
+---
 
-### 7. Evaluation
-Each model is evaluated on the unseen test set using:
-- **Accuracy** — overall percentage of correct predictions
-- **Precision** — correctness of positive ("survived") predictions
-- **Recall** — how many actual survivors were correctly identified
-- **F1 Score** — the balance between precision and recall
-- **Confusion Matrix** — a breakdown of correct/incorrect predictions by type
+## 🛠️ Requirements & Setup
 
-### 8. Feature Importance
-Extracts and visualizes which features the Random Forest model relied on most heavily when making predictions.
+### Prerequisites
+Make sure your development environment has python 3.7+ installed. 
 
-## How to Run
+### Dependencies
+Install all structural libraries via `pip`:
+```bash
+pip install pandas numpy matplotlib seaborn scikit-learn
+```
 
-1. **Clone this repository**
-   ```bash
-   git clone https://github.com/Muhammad-Umair-developer/titanic-survival-prediction.git
-   cd titanic-survival-prediction
-   ```
+### Repository Structure File Check
+Ensure your working directory contains the two primary source dataset files before running the pipeline:
+```
+├── train.csv                # Labeled training dataset
+├── test.csv                 # Unlabeled test dataset
+└── titanic_pipeline.py      # Main project executable code
+```
 
-2. **Create and activate a virtual environment**
-   ```bash
-   python -m venv venv
-   # Windows
-   .\venv\Scripts\Activate.ps1
-   # macOS/Linux
-   source venv/bin/activate
-   ```
+---
 
-3. **Install dependencies**
-   ```bash
-   pip install pandas numpy scikit-learn matplotlib seaborn
-   ```
+## 🚀 How to Run the Pipeline
 
-4. **Download the dataset**
-   Download `train.csv` from [Kaggle's Titanic competition page](https://www.kaggle.com/c/titanic/data) and place it in the project root folder.
+Simply execute the script from your terminal:
+```bash
+python titanic_pipeline.py
+```
 
-5. **Run the pipeline**
-   ```bash
-   python titanic_pipeline.py
-   ```
+### Output Summary Log
+Upon execution, you will see explicit summary statements printed to your console:
+```text
+Training Data Shape: (891, 12)
 
-## Results
+Logistic Regression
+Accuracy: 0.821
+...
 
-| Model | Accuracy | Precision | Recall | F1 Score |
-|---|---|---|---|---|
-| Logistic Regression | ~0.78–0.80 | — | — | — |
-| Random Forest | ~0.80–0.83 | — | — | — |
+Random Forest
+Accuracy: 0.815
+...
 
-*(Fill in your actual results after running the pipeline on your machine.)*
+Done with Training. Plots saved as PNG files.
 
-**Key insight:** `Sex`, `Fare`, and `Pclass` were consistently the strongest predictors of survival, reflecting the historical "women and children first" evacuation priority and the survival advantage of wealthier passengers.
+Loading test.csv and preparing final predictions...
+Success! 'titanic_submission.csv' has been generated.
+```
 
-## Key Takeaways
-
-- Demonstrates a complete classical ML pipeline: cleaning → feature engineering → training → evaluation.
-- Compares a simple linear model (Logistic Regression) against an ensemble model (Random Forest).
-- Uses multiple evaluation metrics rather than relying on accuracy alone, which can be misleading on imbalanced data.
-- Applies feature importance analysis to interpret *why* the model makes the predictions it does, not just *what* it predicts.
-
-## Author
-
-**Muhammad Umair**
-[GitHub](https://github.com/Muhammad-Umair-developer) · [LinkedIn](https://linkedin.com/in/muhammad-umair-9b2972282)
+Your artifacts, diagnostic charts, and final predictions submission sheets will be fully generated within the same workspace directory.
